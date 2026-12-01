@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+
+  /* Surfaces ---------------------------------------------------------- */
+  --bg: #0d0f12;
+  --bg-deep: #0a0c0e;
+  --sidebar: #101318;
+  --surface: #14181e;
+  --surface-2: #191e25;
+  --surface-3: #20262e;
+  --surface-hover: #1d232b;
+  --border: #252c35;
+  --border-soft: #1d232a;
+  --border-strong: #333c47;
+
+  /* Type -------------------------------------------------------------- */
+  --text: #e8e6e1;
+  --text-soft: #c4c7cb;
+  --muted: #8d95a0;
+  --text-faint: #64707d;
+
+  /* Accent ------------------------------------------------------------ */
+  --accent: #dd8a52;
+  --accent-strong: #efa36d;
+  --accent-deep: #b96b39;
+  --accent-soft: rgba(221, 138, 82, 0.11);
+  --accent-line: rgba(221, 138, 82, 0.4);
+  --accent-ink: #1a110a;
+
+  /* Signals ----------------------------------------------------------- */
+  --green: #6fbf9d;
+  --green-soft: rgba(111, 191, 157, 0.1);
+  --red: #e07a7a;
+  --red-soft: rgba(224, 122, 122, 0.1);
+  --amber: #e3b667;
+  --amber-soft: rgba(227, 182, 103, 0.1);
+  --blue: #7ea9d6;
+  --blue-soft: rgba(126, 169, 214, 0.1);
+  --violet: #ae9ad9;
+  --violet-soft: rgba(174, 154, 217, 0.1);
+
+  /* Geometry ---------------------------------------------------------- */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --sidebar-w: 256px;
+  --topbar-h: 58px;
+
+  /* Depth ------------------------------------------------------------- */
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+  --shadow-md: 0 16px 36px -24px rgba(0, 0, 0, 0.9);
+  --shadow-lg: 0 28px 70px -32px rgba(0, 0, 0, 0.92);
+  --ring: 0 0 0 3px rgba(221, 138, 82, 0.13);
+
+  /* Type stacks ------------------------------------------------------- */
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  --transition: 140ms cubic-bezier(0.2, 0, 0, 1);
+}
