@@ -405,7 +405,8 @@ The repository includes VS Code tasks and debug configurations for this stack.
 1. Open the repository folder in VS Code and accept the recommended extensions
    (Java, Spring Boot, XML, ESLint, Vitest, SQL Server, PowerShell).
 2. Open **Terminal → Run Task**:
-   - `DevFlow: run app` starts Spring Boot and Vite together.
+   - `DevFlow: run app` starts Spring Boot and Vite together (also the default
+     build task, so **Ctrl+Shift+B** works).
    - `DevFlow: test backend`, `DevFlow: test frontend` and `DevFlow: build all`
      run the same commands as the scripts.
 3. Open <http://localhost:5173>.
