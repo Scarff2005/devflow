@@ -31,10 +31,11 @@ Thirteen **Low** and four **Informational** findings cover deployment
 configuration, enumeration, UI fixtures, supply-chain hardening and defence in
 depth. The open items are documented rather than hidden.
 
-**Proposed publication decision: READY WITH ACCEPTED RISKS.** There is no known
+**Publication decision: READY WITH ACCEPTED RISKS.** There is no known
 unresolved Critical or High finding, the build and tests pass, and secrets are
-not present in the working tree or Git history. Publication still requires the
-owner's explicit acceptance of the open Medium/Low items listed below.
+not present in the working tree or Git history. The owner accepted the open
+Medium/Low items below on 2026-12-01. This decision does **not** authorise a push
+or public release; publication still requires a separate, explicit instruction.
 
 ## Findings summary
 
@@ -574,6 +575,8 @@ executed in this environment.
 - OWASP Dependency-Check/NVD scan.
 - Independent penetration testing.
 
-**Proposed gate:** READY WITH ACCEPTED RISKS, contingent on the owner explicitly
-accepting the open items above and keeping the deployment configuration in
-`SECURE_CONFIGURATION.md`. Do not publish, push or deploy automatically.
+**Gate: READY WITH ACCEPTED RISKS.** The owner accepted M-01, M-04, L-07, L-08,
+L-10, L-12 and L-13 on 2026-12-01, on the condition that the deployment
+configuration in `SECURE_CONFIGURATION.md` is followed. This gate approves the
+source for publication review; it does not authorise a push or deploy. Do not
+publish, push or deploy without a separate, explicit instruction.

@@ -73,11 +73,11 @@ before publishing if new commits were added.
 - [ ] `docs/SECURITY_AUDIT.md` has been read.
 - [ ] Critical findings: none unresolved.
 - [ ] High findings: none unresolved.
-- [ ] Medium findings: owner has accepted M-01 (local `db_owner`) and M-04 (no
+- [x] Medium findings: owner has accepted M-01 (local `db_owner`) and M-04 (no
       lockout/MFA), or they have been remediated.
-- [ ] Low/informational items are understood; no item was silently dropped.
-- [ ] The "READY WITH ACCEPTED RISKS" decision is accepted explicitly by the
-      owner, not assumed.
+- [x] Low/informational items are understood; no item was silently dropped.
+- [x] The "READY WITH ACCEPTED RISKS" decision is accepted explicitly by the
+      owner, not assumed. Owner acceptance recorded 2026-12-01.
 
 ## F. Deployment configuration (if publishing a running instance)
 
@@ -123,6 +123,7 @@ before publishing if new commits were added.
 | --- | --- |
 | Audit date | 2026-12-01 |
 | Commit reviewed | `6ba533f` plus the `security/audit-hardening` changes |
-| Proposed decision | READY WITH ACCEPTED RISKS |
+| Decision | READY WITH ACCEPTED RISKS |
+| Risks accepted by owner | 2026-12-01 (M-01, M-04, L-07, L-08, L-10, L-12, L-13) |
 | Owner approval to publish | **Not given yet** |
 | Pushed / public | **No** |
