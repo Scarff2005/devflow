@@ -1,0 +1,37 @@
+{
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.import.maven.enabled": true,
+  "eslint.workingDirectories": [
+    {
+      "directory": "frontend",
+      "changeProcessCWD": true
+    }
+  ],
+  "files.exclude": {
+    "**/target": true,
+    "**/node_modules": true,
+    "**/dist": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "**/node_modules": true,
+    "**/dist": true
+  },
+  "mssql.connections": [
+    {
+      "id": "devflow-local",
+      "profileName": "DevFlow (local)",
+      "server": "localhost",
+      "port": 1433,
+      "database": "DevFlow",
+      "authenticationType": "SqlLogin",
+      "user": "devflow_app",
+      "password": "",
+      "savePassword": false,
+      "encrypt": "Mandatory",
+      "trustServerCertificate": true,
+      "connectTimeout": 15,
+      "commandTimeout": 30
+    }
+  ]
+}

@@ -398,6 +398,29 @@ Dependabot watches Maven, npm and GitHub Actions in `.github/dependabot.yml`.
 
 ---
 
+## Run from VS Code
+
+The repository includes VS Code tasks and debug configurations for this stack.
+
+1. Open the repository folder in VS Code and accept the recommended extensions
+   (Java, Spring Boot, XML, ESLint, Vitest, SQL Server, PowerShell).
+2. Open **Terminal → Run Task**:
+   - `DevFlow: run app` starts Spring Boot and Vite together.
+   - `DevFlow: test backend`, `DevFlow: test frontend` and `DevFlow: build all`
+     run the same commands as the scripts.
+3. Open <http://localhost:5173>.
+4. To debug the API, press **F5** and choose
+   `DevFlow: Backend (Spring Boot)`. The launch configuration reads
+   `backend\.env` and starts the app on port 8080.
+5. The `DevFlow (local)` SQL Server profile is preconfigured. Enter the
+   `devflow_app` password when prompted; it is not stored in the repository.
+
+VS Code is the supported IDE for this mixed Java/TypeScript stack. Visual Studio
+is better suited to .NET projects, and SSMS is optional because the SQL Server
+extension can run queries from VS Code.
+
+---
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) — system context, modules, request lifecycle, trade-offs.
