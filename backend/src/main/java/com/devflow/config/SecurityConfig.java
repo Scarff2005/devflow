@@ -6,6 +6,7 @@ import com.devflow.security.CsrfCookieFilter;
 import com.devflow.security.LoginRateLimitFilter;
 import com.devflow.security.SecurityErrorWriter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,6 +16,8 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +28,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -40,7 +45,8 @@ public class SecurityConfig {
                                                    DevFlowProperties properties,
                                                    ObjectMapper objectMapper,
                                                    SecurityErrorWriter errorWriter,
-                                                   UserDetailsService userDetailsService) throws Exception {
+                                                   UserDetailsService userDetailsService,
+                                                   SessionRegistry sessionRegistry) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookiePath("/");
         csrfRepository.setHeaderName("X-XSRF-TOKEN");
@@ -66,7 +72,23 @@ public class SecurityConfig {
                 .securityContext(context -> context.requireExplicitSave(true))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                        .sessionFixation(fixation -> fixation.migrateSession()))
+                        .sessionFixation(fixation -> fixation.migrateSession())
+                        .maximumSessions(20)
+                        .sessionRegistry(sessionRegistry)
+                        .maxSessionsPreventsLogin(false)
+                        .expiredSessionStrategy(event -> errorWriter.write(event.getResponse(), 401,
+                                "SESSION_EXPIRED", "Your session ended. Sign in again.",
+                                event.getRequest().getRequestURI(), org.slf4j.MDC.get("requestId"))))
+                .headers(headers -> {
+                    headers.frameOptions(frame -> frame.deny());
+                    headers.referrerPolicy(referrer -> referrer.policy(
+                            ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER));
+                    headers.httpStrictTransportSecurity(hsts -> hsts
+                            .includeSubDomains(true)
+                            .maxAgeInSeconds(31536000));
+                    headers.permissionsPolicy(permissions ->
+                            permissions.policy("camera=(), microphone=(), geolocation=()"));
+                })
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/invitations/*").permitAll()
                         .requestMatchers(
@@ -76,7 +98,6 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/webhooks/github",
                                 "/actuator/health",
-                                "/actuator/info",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
@@ -113,15 +134,33 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource(DevFlowProperties properties) {
+        List<String> origins = properties.getCors().getAllowedOrigins();
+        if (origins == null || origins.isEmpty()
+                || origins.stream().anyMatch(origin -> origin == null || origin.isBlank() || origin.contains("*"))) {
+            throw new IllegalStateException(
+                    "CORS_ALLOWED_ORIGINS must contain explicit http(s) origins; wildcards are not allowed with credentials.");
+        }
+
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(properties.getCors().getAllowedOrigins());
+        configuration.setAllowedOrigins(origins.stream().map(String::trim).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("*"));
+        // Keep the browser preflight surface small. The SPA only sends these headers.
+        configuration.setAllowedHeaders(List.of("Accept", "Content-Type", "X-XSRF-TOKEN", "X-Request-Id"));
         configuration.setExposedHeaders(List.of("X-Request-Id"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
+    }
+
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    @Bean
+    public ServletListenerRegistrationBean<HttpSessionEventPublisher> httpSessionEventPublisher() {
+        return new ServletListenerRegistrationBean<>(new HttpSessionEventPublisher());
     }
 }

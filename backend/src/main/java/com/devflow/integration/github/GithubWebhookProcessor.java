@@ -164,7 +164,10 @@ public class GithubWebhookProcessor {
             return ProcessResult.processed();
         } catch (Exception ex) {
             log.error("Failed to process GitHub webhook {}", event.getDeliveryId(), ex);
-            return new ProcessResult(WebhookStatus.FAILED, truncate(ex.getMessage(), 1900));
+            // Do not persist raw exception text: it may contain SQL, file paths
+            // or other internal detail that workspace members can read.
+            return new ProcessResult(WebhookStatus.FAILED,
+                    "Event processing failed. Check the server log with this delivery id.");
         }
     }
 
@@ -227,10 +230,4 @@ public class GithubWebhookProcessor {
         return node.has(field) && !node.get(field).isNull() ? node.get(field).asInt() : null;
     }
 
-    private String truncate(String value, int max) {
-        if (value == null) {
-            return null;
-        }
-        return value.length() <= max ? value : value.substring(0, max);
-    }
 }

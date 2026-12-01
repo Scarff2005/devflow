@@ -54,7 +54,7 @@ Page size is capped at 100. Task and project lists accept `sort=<property>,asc|d
 | Status | Codes | Meaning |
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR`, `BAD_REQUEST` | Invalid body or query value; `fieldErrors` explains which field |
-| 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_WEBHOOK_SIGNATURE` | Not signed in, bad login, or bad webhook signature |
+| 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `SESSION_EXPIRED`, `INVALID_WEBHOOK_SIGNATURE` | Not signed in, bad login, expired/revoked session, or bad webhook signature |
 | 403 | `FORBIDDEN` | Authenticated but the workspace role does not allow the action |
 | 404 | `NOT_FOUND` | Unknown resource, or a resource in another workspace (deliberately indistinguishable) |
 | 409 | `CONFLICT`, `STALE_WRITE`, `CONSTRAINT_VIOLATION` | Duplicate key, stale task version, or database constraint |
@@ -100,7 +100,7 @@ X-XSRF-TOKEN: <token>
 }
 ```
 
-Login attempts are rate-limited per client (10/minute by default). Failed attempts return `401 INVALID_CREDENTIALS` without revealing whether the email exists.
+Login attempts are rate-limited per client (10/minute by default). Failed attempts return `401 INVALID_CREDENTIALS` without revealing whether the email exists. A successful password change expires every session for the account, including the caller's; the next authenticated request returns `401 SESSION_EXPIRED`.
 
 ## 3. Workspaces and people
 
@@ -239,7 +239,7 @@ Content-Type: application/json
 { "action": "closed", "pull_request": { "merged": true, ... } }
 ```
 
-Responses: `{ "deliveryId": "...", "status": "PROCESSED" | "IGNORED" | "FAILED" | "DUPLICATE" }`. An invalid signature returns `401 INVALID_WEBHOOK_SIGNATURE`. Duplicate processed/ignored deliveries return `DUPLICATE` without reprocessing.
+Responses: `{ "deliveryId": "...", "status": "PROCESSED" | "IGNORED" | "FAILED" | "DUPLICATE" }`. An invalid signature returns `401 INVALID_WEBHOOK_SIGNATURE`. Duplicate processed/ignored deliveries return `DUPLICATE` without reprocessing. Payloads over 1,000,000 bytes and delivery IDs over 80 characters are rejected with `422 BUSINESS_RULE`; a failed processor stores a generic error and keeps the detail in the server log.
 
 ### Demo event
 

@@ -56,13 +56,16 @@ export function ProfilePage() {
         newPassword,
         confirmPassword,
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setPasswordError(null);
       setPasswordDone(true);
-      toast.success("Password changed");
+      toast.success("Password changed", "All sessions were ended. Sign in again.");
+      // The server expires every session for this account, including this one.
+      await session.signOut().catch(() => undefined);
+      window.location.assign("/login");
     },
     onError: (error) => {
       setPasswordDone(false);

@@ -25,7 +25,7 @@ public class GithubWebhookController {
             @RequestHeader(value = "X-GitHub-Event", required = false) String eventType,
             @RequestHeader(value = "X-GitHub-Delivery", required = false) String deliveryId,
             @RequestHeader(value = "X-Hub-Signature-256", required = false) String signature,
-            @RequestBody String payload) {
+            @RequestBody byte[] payload) {
         GithubDtos.WebhookReceipt receipt = webhookService.handle(eventType, deliveryId, signature, payload);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(receipt);
     }

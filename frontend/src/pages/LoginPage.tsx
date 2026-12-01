@@ -7,16 +7,14 @@ import { Field, FormAlert, Input, PasswordInput } from "../components/ui/Form";
 import { useSession } from "../context/SessionContext";
 import { useDocumentTitle } from "../lib/hooks";
 import { ApiRequestError } from "../lib/api";
+import { safeNextPath } from "../lib/redirect";
 
 export function LoginPage() {
   useDocumentTitle("Sign in");
   const session = useSession();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const nextParam = searchParams.get("next");
-  const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
-    ? nextParam
-    : "/workspaces";
+  const next = safeNextPath(searchParams.get("next"));
   const invite = searchParams.get("invite");
 
   const [email, setEmail] = useState("");

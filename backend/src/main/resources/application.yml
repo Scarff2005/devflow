@@ -2,7 +2,7 @@ spring:
   application:
     name: DevFlow
   datasource:
-    url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:DevFlow};encrypt=true;trustServerCertificate=true;loginTimeout=10;applicationName=DevFlow
+    url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:DevFlow};encrypt=${DB_ENCRYPT:true};trustServerCertificate=${DB_TRUST_SERVER_CERTIFICATE:true};loginTimeout=10;applicationName=DevFlow
     username: ${DB_USERNAME:devflow_app}
     password: ${DB_PASSWORD:}
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
@@ -27,6 +27,11 @@ spring:
     locations: classpath:db/migration
     validate-on-migrate: true
     baseline-on-migrate: false
+    # Optional least-privilege deployment: migrations can run as a separate
+    # DDL account while the application uses a data-only account at runtime.
+    # When these are unset, Flyway falls back to the datasource credentials.
+    user: ${DB_MIGRATION_USERNAME:${DB_USERNAME:devflow_app}}
+    password: ${DB_MIGRATION_PASSWORD:${DB_PASSWORD:}}
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -42,6 +47,9 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  # Set to "framework" behind a trusted reverse proxy so Secure cookies and
+  # HSTS reflect the original HTTPS scheme.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   servlet:
     session:
       timeout: ${SESSION_TIMEOUT:8h}
@@ -49,7 +57,7 @@ server:
         name: DEVFLOW_SESSION
         http-only: true
         secure: ${SESSION_COOKIE_SECURE:false}
-        same-site: lax
+        same-site: ${SESSION_COOKIE_SAME_SITE:lax}
   error:
     include-message: never
     include-stacktrace: never
@@ -59,24 +67,28 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
   endpoint:
     health:
       show-details: never
   info:
     env:
-      enabled: true
+      enabled: false
 
 springdoc:
   api-docs:
+    enabled: ${SPRINGDOC_ENABLED:true}
     path: /v3/api-docs
   swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:true}
     path: /swagger-ui.html
     operations-sorter: method
     tags-sorter: alpha
 
 devflow:
-  seed-demo: ${SEED_DEMO_DATA:true}
+  # Seeding is intentionally opt-in. The local launcher enables it for the
+  # bundled demo dataset; a packaged jar defaults to production-safe behaviour.
+  seed-demo: ${SEED_DEMO_DATA:false}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
   frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   cors:
@@ -84,7 +96,11 @@ devflow:
   session:
     cookie-secure: ${SESSION_COOKIE_SECURE:false}
   security:
-    login-rate-limit-per-minute: 10
+    login-rate-limit-per-minute: ${LOGIN_RATE_LIMIT_PER_MINUTE:10}
+  demo:
+    # A public deployment must opt in explicitly before the known demo owner
+    # password can be seeded outside localhost.
+    allow-remote-seed: ${ALLOW_REMOTE_DEMO_SEED:false}
   github:
     token: ${GITHUB_TOKEN:}
     webhook-secret: ${GITHUB_WEBHOOK_SECRET:}

@@ -86,4 +86,14 @@ public class AppUserPrincipal implements UserDetails {
     public boolean isEnabled() {
         return status == UserStatus.ACTIVE;
     }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof AppUserPrincipal principal && id.equals(principal.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
 }

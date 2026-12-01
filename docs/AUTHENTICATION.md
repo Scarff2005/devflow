@@ -26,6 +26,7 @@ Explicitly out of scope: malware on the client machine, a compromised database, 
   - must not contain the local part of the email address (when that part is at least four characters).
 - Login errors are deliberately generic: “Incorrect email or password.” The server does not reveal whether the email exists.
 - Password change requires the current password and applies the same policy to the new one.
+- A successful password change expires every registered session for the account, including the current one. The SPA signs out and sends the user back to the login screen.
 - There is no password-reset email flow in this build; a production deployment should add one with single-use, expiring tokens.
 
 ## 3. Sessions
@@ -37,8 +38,10 @@ Explicitly out of scope: malware on the client machine, a compromised database, 
 | SameSite | `Lax` |
 | Secure | `SESSION_COOKIE_SECURE=true` in HTTPS deployments |
 | Timeout | `SESSION_TIMEOUT` (default `8h`) |
-| Fixation | `migrateSession()` on login |
+| Fixation | `migrateSession()` plus explicit `changeSessionId()` on login/registration |
 | Logout | `POST /api/auth/logout` invalidates the session and clears the context |
+| Password change | Expires every registered session for the account |
+| Concurrent sessions | Hard cap of 20 registered sessions per account |
 | Session context | Saved explicitly after authentication; no anonymous session is created just to issue a CSRF token |
 
 Sessions are stored in memory. Restarting the backend signs everyone out, which is expected locally. A multi-instance deployment needs sticky sessions or Spring Session backed by JDBC/Redis.
@@ -103,7 +106,7 @@ This is the IDOR defence: a valid ID from another workspace returns `404`, not t
 4. Registration with `invitationToken` creates the user and membership in one transaction. If the invitation is invalid, expired, already accepted or addressed to a different email, the whole registration rolls back.
 5. The invitation is marked accepted and cannot be replayed.
 
-Seeded demo invitation: `demo-invitation-northstar-2026` (for `new.developer@example.com`). It is a fixture, not a production secret.
+Seeded demo invitation: `demo-invitation-northstar-2026` (for `new.developer@example.com`). It is a fixture, not a production secret. Demo seeding is opt-in and the seeder refuses to run outside localhost unless `ALLOW_REMOTE_DEMO_SEED=true` is deliberately set.
 
 ## 8. Workspace isolation in practice
 
@@ -141,13 +144,15 @@ No GitHub token is used to validate an inbound webhook, and no webhook secret is
 ## 10. Production checklist
 
 - [ ] Serve the SPA and API over HTTPS only.
-- [ ] Set `SESSION_COOKIE_SECURE=true` and a strong `APP_PUBLIC_BASE_URL`.
-- [ ] Replace the demo SQL login with a least-privilege application login.
+- [ ] Set `SESSION_COOKIE_SECURE=true`, `FORWARD_HEADERS_STRATEGY=framework` behind a trusted proxy, and a strong `APP_PUBLIC_BASE_URL`.
+- [ ] Replace the demo SQL login with a least-privilege application login and a separate Flyway login (`database/least-privilege.sql`).
+- [ ] Set `SEED_DEMO_DATA=false` and `ALLOW_REMOTE_DEMO_SEED=false`.
+- [ ] Set `SPRINGDOC_ENABLED=false`; keep Actuator health-only.
 - [ ] Rotate `GITHUB_WEBHOOK_SECRET` and store it in a secret manager.
 - [ ] Put the API behind a reverse proxy that forwards the real client IP and does not buffer SSE.
 - [ ] Move rate limiting and sessions to shared stores if running more than one instance.
 - [ ] Add account lockout/MFA and a password-reset flow for a public deployment.
-- [ ] Restrict Swagger/OpenAPI and Actuator exposure in production.
 - [ ] Review CORS allowed origins; never use `*` with credentials.
 - [ ] Back up SQL Server and test restores.
 - [ ] Monitor `401/403/429` rates and webhook `FAILED` events.
+- [ ] Read `docs/SECURITY_AUDIT.md` and accept or remediate the recorded risks.

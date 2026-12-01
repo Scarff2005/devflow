@@ -56,6 +56,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -70,7 +71,7 @@ import java.util.Map;
  */
 @Component
 @Profile("!test")
-@ConditionalOnProperty(name = "devflow.seed-demo", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "devflow.seed-demo", havingValue = "true", matchIfMissing = false)
 public class DemoDataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
@@ -96,6 +97,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final WorkspaceInvitationRepository invitationRepository;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final DevFlowProperties properties;
 
     public DemoDataSeeder(UserRepository userRepository,
                           WorkspaceRepository workspaceRepository,
@@ -116,7 +118,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                           AuditLogRepository auditLogRepository,
                           WorkspaceInvitationRepository invitationRepository,
                           PasswordEncoder passwordEncoder,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          DevFlowProperties properties) {
         this.userRepository = userRepository;
         this.workspaceRepository = workspaceRepository;
         this.workspaceMemberRepository = workspaceMemberRepository;
@@ -137,14 +140,25 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.invitationRepository = invitationRepository;
         this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
+        this.properties = properties;
     }
 
     @Override
     @Transactional
     public void run(String... args) {
+        if (!isLocalBaseUrl(properties.getPublicBaseUrl()) && !properties.getDemo().isAllowRemoteSeed()) {
+            log.error("DevFlow demo seed skipped: APP_PUBLIC_BASE_URL is not localhost and "
+                    + "ALLOW_REMOTE_DEMO_SEED is false. The demo owner password is a known fixture "
+                    + "and must not be seeded into a public deployment.");
+            return;
+        }
         if (userRepository.count() > 0) {
             log.info("DevFlow demo seed skipped: users already exist.");
             return;
+        }
+        if (!isLocalBaseUrl(properties.getPublicBaseUrl())) {
+            log.warn("Seeding known demo credentials into a non-local deployment because "
+                    + "ALLOW_REMOTE_DEMO_SEED=true. Change the demo passwords before exposing this instance.");
         }
         log.info("Seeding DevFlow demo workspace...");
         Instant now = Instant.now();
@@ -769,5 +783,25 @@ public class DemoDataSeeder implements CommandLineRunner {
         log.setUserAgent("DevFlow demo seeder");
         log.setCreatedAt(at);
         auditLogRepository.save(log);
+    }
+
+    private boolean isLocalBaseUrl(String baseUrl) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return false;
+        }
+        try {
+            String host = URI.create(baseUrl.trim()).getHost();
+            if (host == null) {
+                return false;
+            }
+            String normalized = host.toLowerCase(java.util.Locale.ROOT);
+            return "localhost".equals(normalized)
+                    || "127.0.0.1".equals(normalized)
+                    || "::1".equals(normalized)
+                    || "[::1]".equals(normalized)
+                    || normalized.endsWith(".localhost");
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

@@ -10,6 +10,7 @@ import com.devflow.entity.Task;
 import com.devflow.entity.TaskBranch;
 import com.devflow.entity.User;
 import com.devflow.entity.WorkspaceMember;
+import com.devflow.entity.enums.ProjectStatus;
 import com.devflow.entity.enums.PullRequestState;
 import com.devflow.exception.BusinessRuleException;
 import com.devflow.exception.ConflictException;
@@ -140,6 +141,10 @@ public class GithubService {
     public GithubDtos.RepositoryResponse connect(Long workspaceId, GithubDtos.ConnectRepositoryRequest request) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, request.projectId());
+        if (project.getStatus() == ProjectStatus.ARCHIVED || project.getStatus() == ProjectStatus.COMPLETED) {
+            throw new BusinessRuleException(
+                    "A repository cannot be connected to an archived or completed project.");
+        }
         String fullName = request.fullName().trim();
         if (repositoryRepository.existsByFullNameIgnoreCase(fullName)) {
             throw new ConflictException("This repository is already connected to DevFlow.");

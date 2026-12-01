@@ -74,7 +74,7 @@ public class SprintController {
     public SprintDtos.SprintResponse complete(@PathVariable Long workspaceId,
                                               @PathVariable Long projectId,
                                               @PathVariable Long sprintId,
-                                              @RequestBody(required = false) SprintDtos.CompleteSprintRequest request) {
+                                              @Valid @RequestBody(required = false) SprintDtos.CompleteSprintRequest request) {
         return sprintService.complete(workspaceId, projectId, sprintId, request);
     }
 

@@ -24,6 +24,13 @@ Get-Content $envFile | ForEach-Object {
     [Environment]::SetEnvironmentVariable($name.Trim(), $value, 'Process')
 }
 
+# The packaged application defaults to no demo seed. This local launcher keeps
+# the demo experience unless backend\.env explicitly disables it. The seeder
+# refuses to run outside localhost unless ALLOW_REMOTE_DEMO_SEED=true.
+if ([string]::IsNullOrWhiteSpace($env:SEED_DEMO_DATA)) {
+    $env:SEED_DEMO_DATA = "true"
+}
+
 $javaVersion = cmd.exe /c "java -version 2>&1"
 Write-Host "Java: $($javaVersion -split "`r?`n" | Select-Object -First 1)" -ForegroundColor DarkGray
 Write-Host "Starting DevFlow backend on http://localhost:8080" -ForegroundColor Green

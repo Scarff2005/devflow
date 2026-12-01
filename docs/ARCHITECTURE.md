@@ -234,11 +234,11 @@ A domain action saves a notification row and registers an after-commit callback.
 
 | Layer | Tool | What it proves |
 | --- | --- | --- |
-| Webhook crypto | JUnit 5 | Valid signatures pass; tampered payloads, wrong secrets and malformed headers fail |
-| API security | Spring Boot Test + MockMvc + H2 | Unauthenticated requests, role denial, workspace isolation, IDOR protection, session login |
+| Webhook crypto | JUnit 5 | Valid signatures pass; tampered/non-ASCII payloads, wrong secrets and malformed headers fail |
+| API security | Spring Boot Test + MockMvc + H2 | Unauthenticated requests, role denial, workspace isolation, IDOR protection, session login, password-change revocation, security headers, CORS, CSRF, oversized input and archived-task rejection |
 | Task domain | Spring Boot Test + MockMvc + H2 | Task-key allocation, due-date persistence, workflow rejection, stale writes, completion |
 | Frontend API client | Vitest | CSRF header, cookie refresh on 403, error decoding |
-| Frontend UI | Vitest + React Testing Library | Login form, demo credentials, API errors, task form payload, workflow map |
+| Frontend UI | Vitest + React Testing Library | Login form, demo credentials, API errors, safe redirects, task form payload, workflow map |
 
 Tests use an isolated H2 database with Hibernate `create-drop`; production uses SQL Server with Flyway. This keeps CI fast while the real schema is still exercised locally.
 

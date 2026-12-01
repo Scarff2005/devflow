@@ -23,6 +23,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -43,6 +45,7 @@ public class AuthService {
     private final AuditService auditService;
     private final InvitationService invitationService;
     private final CurrentUser currentUser;
+    private final SessionRegistry sessionRegistry;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
     public AuthService(UserRepository userRepository,
@@ -51,7 +54,8 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        AuditService auditService,
                        InvitationService invitationService,
-                       CurrentUser currentUser) {
+                       CurrentUser currentUser,
+                       SessionRegistry sessionRegistry) {
         this.userRepository = userRepository;
         this.workspaceMemberRepository = workspaceMemberRepository;
         this.authenticationManager = authenticationManager;
@@ -59,6 +63,7 @@ public class AuthService {
         this.auditService = auditService;
         this.invitationService = invitationService;
         this.currentUser = currentUser;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Transactional
@@ -145,11 +150,16 @@ public class AuthService {
         PasswordPolicy.ensureNotBasedOnEmail(request.newPassword(), user.getEmail());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         auditService.record(null, user, "PASSWORD_CHANGED", "Password changed.");
+        // A password change is a credential reset: every existing session for
+        // this account is invalidated. The SPA signs the user out and asks them
+        // to authenticate again with the new password.
+        expireSessions(user.getId());
     }
 
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         HttpSession session = request.getSession(false);
         if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
             session.invalidate();
         }
         SecurityContextHolder.clearContext();
@@ -180,9 +190,22 @@ public class AuthService {
         SecurityContextHolder.setContext(context);
 
         // Rotate the session identifier on privilege change (session fixation).
-        request.getSession(true);
+        HttpSession session = request.getSession(true);
+        String previousId = session.getId();
         request.changeSessionId();
+        sessionRegistry.removeSessionInformation(previousId);
+        sessionRegistry.registerNewSession(session.getId(), principal);
         securityContextRepository.saveContext(context, request, response);
+    }
+
+    private void expireSessions(Long userId) {
+        for (Object registered : sessionRegistry.getAllPrincipals()) {
+            if (registered instanceof AppUserPrincipal principal && principal.getId().equals(userId)) {
+                for (SessionInformation information : sessionRegistry.getAllSessions(registered, false)) {
+                    information.expireNow();
+                }
+            }
+        }
     }
 
     private void clearCookie(HttpServletResponse response, String name) {

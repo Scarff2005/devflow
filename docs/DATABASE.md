@@ -171,7 +171,7 @@ Flyway is configured with `validate-on-migrate: true` and no baseline, so checks
 ## 8. SQL Server notes
 
 - The JDBC URL uses `encrypt=true;trustServerCertificate=true` for local development. In production, install a trusted certificate and remove `trustServerCertificate`.
-- The local setup creates a least-privileged app login for normal use, although the helper grants `db_owner` on the two local databases to keep learning friction low. Use narrower grants in production.
+- The convenience local setup grants `devflow_app` `db_owner` on both local databases so Flyway can migrate without extra steps. That is **not** least privilege. `database/least-privilege.sql` creates a separate `devflow_migrator` login with `db_owner` and reduces the runtime login to `db_datareader`/`db_datawriter`. Configure `DB_MIGRATION_USERNAME` and `DB_MIGRATION_PASSWORD` afterwards. The existing local database was not altered during the security audit without owner approval.
 - SQL Server rejects duplicate columns in `ORDER BY`. Derived repository methods therefore avoid embedded `OrderBy` clauses when a `Pageable` already carries a sort; `PageRequestFactory.withDefaultSort` normalises unsorted callers.
 - `DATETIMEOFFSET(6)` preserves UTC instants without relying on the server's local time zone.
 

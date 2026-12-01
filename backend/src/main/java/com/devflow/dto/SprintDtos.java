@@ -3,6 +3,7 @@ package com.devflow.dto;
 import com.devflow.entity.enums.SprintStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -54,7 +55,10 @@ public final class SprintDtos {
     ) {
     }
 
-    public record CompleteSprintRequest(Long moveIncompleteToSprintId) {
+    public record CompleteSprintRequest(
+            @Positive(message = "Target sprint id must be positive.")
+            Long moveIncompleteToSprintId
+    ) {
     }
 
     public record AddSprintTaskRequest(

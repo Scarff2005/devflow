@@ -224,6 +224,7 @@ public class TaskService {
                                         TaskDtos.UpdateTaskRequest request) {
         WorkspaceMember actorMembership = accessService.requireMember(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Task task = taskRepository.findDetailedById(projectId, taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found."));
         assertVersion(task, request.version());
@@ -279,6 +280,7 @@ public class TaskService {
                                               TaskDtos.ChangeStatusRequest request) {
         WorkspaceMember actorMembership = accessService.requireMember(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Task task = taskRepository.findDetailedById(projectId, taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found."));
         assertVersion(task, request.version());
@@ -367,8 +369,12 @@ public class TaskService {
                                                TaskDtos.CommentRequest request) {
         WorkspaceMember actorMembership = accessService.requireMember(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Task task = taskRepository.findDetailedById(projectId, taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found."));
+        if (task.isArchived()) {
+            throw new BusinessRuleException("Restore the task before commenting on it.");
+        }
         User actor = actorMembership.getUser();
 
         TaskComment comment = new TaskComment();
@@ -390,8 +396,12 @@ public class TaskService {
                                                   TaskDtos.CommentRequest request) {
         WorkspaceMember actorMembership = accessService.requireMember(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Task task = taskRepository.findDetailedById(projectId, taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found."));
+        if (task.isArchived()) {
+            throw new BusinessRuleException("Restore the task before editing its comments.");
+        }
         TaskComment comment = commentRepository.findByIdAndTaskId(commentId, taskId)
                 .orElseThrow(() -> new NotFoundException("Comment not found."));
         if (!comment.getAuthor().getId().equals(actorMembership.getUser().getId())) {
@@ -409,8 +419,12 @@ public class TaskService {
     public void deleteComment(Long workspaceId, Long projectId, Long taskId, Long commentId) {
         WorkspaceMember actorMembership = accessService.requireMember(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Task task = taskRepository.findDetailedById(projectId, taskId)
                 .orElseThrow(() -> new NotFoundException("Task not found."));
+        if (task.isArchived()) {
+            throw new BusinessRuleException("Restore the task before deleting its comments.");
+        }
         TaskComment comment = commentRepository.findByIdAndTaskId(commentId, taskId)
                 .orElseThrow(() -> new NotFoundException("Comment not found."));
         boolean author = comment.getAuthor().getId().equals(actorMembership.getUser().getId());
@@ -492,6 +506,13 @@ public class TaskService {
 
     private String taskLink(Project project, Task task) {
         return "/w/" + project.getWorkspace().getId() + "/projects/" + project.getId() + "/tasks/" + task.getId();
+    }
+
+    private void requireProjectAcceptsWork(Project project) {
+        if (project.getStatus() == ProjectStatus.ARCHIVED || project.getStatus() == ProjectStatus.COMPLETED) {
+            throw new BusinessRuleException(
+                    "This project is archived or completed. Reopen it before changing tasks.");
+        }
     }
 
     private String blankToNull(String value) {

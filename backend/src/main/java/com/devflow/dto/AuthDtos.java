@@ -30,6 +30,7 @@ public final class AuthDtos {
             String password,
 
             @NotBlank(message = "Please confirm your password.")
+            @Size(max = 72, message = "Password must be at most 72 characters.")
             String confirmPassword,
 
             @Size(max = 80, message = "Invitation token is invalid.")
@@ -40,9 +41,11 @@ public final class AuthDtos {
     public record LoginRequest(
             @NotBlank(message = "Email is required.")
             @Email(message = "Enter a valid email address.")
+            @Size(max = 255, message = "Email is too long.")
             String email,
 
             @NotBlank(message = "Password is required.")
+            @Size(max = 200, message = "Password is too long.")
             String password
     ) {
     }
@@ -86,6 +89,7 @@ public final class AuthDtos {
 
     public record ChangePasswordRequest(
             @NotBlank(message = "Current password is required.")
+            @Size(max = 200, message = "Current password is too long.")
             String currentPassword,
 
             @NotBlank(message = "New password is required.")
@@ -93,6 +97,7 @@ public final class AuthDtos {
             String newPassword,
 
             @NotBlank(message = "Please confirm the new password.")
+            @Size(max = 72, message = "New password must be at most 72 characters.")
             String confirmPassword
     ) {
     }

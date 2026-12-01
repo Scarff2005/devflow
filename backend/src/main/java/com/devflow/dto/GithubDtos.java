@@ -2,8 +2,11 @@ package com.devflow.dto;
 
 import com.devflow.entity.enums.PullRequestState;
 import com.devflow.entity.enums.WebhookStatus;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -41,6 +44,8 @@ public final class GithubDtos {
 
             @NotBlank(message = "Repository is required.")
             @Size(max = 241)
+            @Pattern(regexp = "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+                    message = "Repository must use the owner/name format.")
             String fullName
     ) {
     }
@@ -107,6 +112,8 @@ public final class GithubDtos {
             Long repositoryId,
 
             @NotNull(message = "Pull request number is required.")
+            @Positive(message = "Pull request number must be positive.")
+            @Max(value = 1_000_000, message = "Pull request number is too large.")
             Integer number
     ) {
     }
@@ -117,6 +124,8 @@ public final class GithubDtos {
 
             @NotBlank(message = "Branch name is required.")
             @Size(max = 240, message = "Branch name is too long.")
+            @Pattern(regexp = "^[A-Za-z0-9._/-]+$",
+                    message = "Branch name contains unsupported characters.")
             String branchName
     ) {
     }
@@ -126,9 +135,12 @@ public final class GithubDtos {
             Long repositoryId,
 
             @NotNull(message = "Pull request number is required.")
+            @Positive(message = "Pull request number must be positive.")
+            @Max(value = 1_000_000, message = "Pull request number is too large.")
             Integer number,
 
             @NotBlank(message = "Action is required.")
+            @Size(max = 20, message = "Action is too long.")
             String action
     ) {
     }

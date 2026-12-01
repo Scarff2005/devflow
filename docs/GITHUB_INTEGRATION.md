@@ -106,9 +106,10 @@ Headers used:
 
 1. rejects a missing payload, signature or configured secret;
 2. requires the `sha256=` prefix;
-3. computes HMAC-SHA256 over the exact request bytes with `GITHUB_WEBHOOK_SECRET`;
+3. computes HMAC-SHA256 over the exact raw request bytes with `GITHUB_WEBHOOK_SECRET` (the controller accepts `byte[]`, not a re-serialised object);
 4. decodes the provided hex and compares with `MessageDigest.isEqual` (constant time);
-5. fails closed on malformed hex or crypto errors.
+5. fails closed on malformed hex or crypto errors;
+6. rejects payloads over 1,000,000 bytes before signature work.
 
 The controller passes the raw body string, not a re-serialised JSON object. Re-serialising would change whitespace and break the signature.
 
@@ -119,7 +120,7 @@ Every delivery is stored in `webhook_events` before processing:
 ```text
 RECEIVED -> PROCESSED
          -> IGNORED   (unsupported event/action or unconnected repository)
-         -> FAILED    (processing exception; error message retained)
+         -> FAILED    (processing exception; generic message, detail in server log)
 ```
 
 If a delivery ID is already `PROCESSED` or `IGNORED`, the API returns `DUPLICATE` and does nothing. A `RECEIVED` or `FAILED` delivery can be retried by GitHub and will be reprocessed.
@@ -213,7 +214,7 @@ This exercises PR upsert, task linking, branch linking, activity, notifications 
 | Missing delivery/event header | `422 BUSINESS_RULE` |
 | Unsupported event | Stored as `IGNORED` with a reason |
 | Repository not connected | Stored as `IGNORED` |
-| Processing exception | Stored as `FAILED`, error message retained, activity not falsely recorded |
+| Processing exception | Stored as `FAILED` with a generic message; detail stays in the server log, activity not falsely recorded |
 | Duplicate processed delivery | `DUPLICATE`, no reprocessing |
 | GitHub API outage during sync | `502 GITHUB_ERROR`; the UI shows the message and existing data stays intact |
 | Localhost webhook registration | `422 BUSINESS_RULE` with a tunnel hint |

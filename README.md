@@ -132,9 +132,9 @@ devflow/
 │       ├── pages/            one component per route
 │       ├── styles/           tokens and layout
 │       └── test/             Vitest setup and tests
-├── database/                 SQL Server setup script
+├── database/                 SQL Server setup and least-privilege SQL
 ├── scripts/                  PowerShell helpers
-├── docs/                     architecture, database, API, auth, GitHub, learning guide
+├── docs/                     architecture, database, API, auth, GitHub, security, learning guide
 ├── .github/workflows/        backend and frontend CI
 ├── .env.example
 └── README.md
@@ -250,19 +250,33 @@ The backend reads environment variables directly. For local convenience, copy `.
 | `DB_NAME` | `DevFlow` | Database name |
 | `DB_USERNAME` | `devflow_app` | Application login |
 | `DB_PASSWORD` | — | Required; never commit |
+| `DB_ENCRYPT` | `true` | Encrypt the JDBC connection |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` | Local self-signed cert only; `false` in production |
+| `DB_MIGRATION_USERNAME` | empty | Optional Flyway DDL login |
+| `DB_MIGRATION_PASSWORD` | empty | Optional Flyway DDL password |
 | `SERVER_PORT` | `8080` | API port |
 | `APP_PUBLIC_BASE_URL` | `http://localhost:8080` | Public API base used for webhook URLs |
 | `APP_FRONTEND_BASE_URL` | `http://localhost:5173` | Frontend base for generated links |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allow-list |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allow-list; `*` is rejected |
+| `FORWARD_HEADERS_STRATEGY` | `none` | `framework` only behind a trusted proxy |
 | `SESSION_COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
+| `SESSION_COOKIE_SAME_SITE` | `lax` | Session cookie SameSite policy |
 | `SESSION_TIMEOUT` | `8h` | Session lifetime |
-| `SEED_DEMO_DATA` | `true` | Seed the Northstar Labs workspace on first start |
+| `SEED_DEMO_DATA` | `false` | Opt-in Northstar Labs seed; local launcher enables it |
+| `ALLOW_REMOTE_DEMO_SEED` | `false` | Keep `false` outside localhost |
+| `LOGIN_RATE_LIMIT_PER_MINUTE` | `10` | Per-IP login/registration limit |
+| `SPRINGDOC_ENABLED` | `true` | Set `false` for a public deployment |
 | `GITHUB_MODE` | `demo` | `demo` or `live`; live also requires a token |
 | `GITHUB_TOKEN` | empty | Backend-only GitHub token |
 | `GITHUB_WEBHOOK_SECRET` | empty | HMAC secret; required for live webhooks |
 | `VITE_API_BASE_URL` | `/api` | Frontend API base |
 
 See `.env.example` for a commented template. Never commit real values.
+
+The packaged application defaults to **no demo seed**. `scripts\start-backend.ps1`
+turns `SEED_DEMO_DATA=true` on for local development unless `backend\.env`
+disables it. The seeder refuses to create the known demo owner outside localhost
+unless `ALLOW_REMOTE_DEMO_SEED=true` is set deliberately.
 
 ---
 
@@ -341,22 +355,32 @@ npm run test:run
 npm run build        # tsc --noEmit + vite build
 ```
 
+Current local result: **29 backend tests** and **18 frontend tests**, all passing.
 What the suites cover:
 
 - GitHub HMAC validation: valid, tampered, wrong secret, malformed, missing.
-- Authentication: unauthenticated 401, real login session, wrong password.
-- Authorisation: developer denied workspace changes, owner allowed, non-member gets 404.
+- Authentication: unauthenticated 401, real login session, wrong password,
+  password-change session revocation.
+- Authorisation: developer denied workspace changes, owner allowed, non-member
+  gets 404, developer cannot change roles.
 - Workspace isolation: cross-workspace project/task IDs return 404.
-- Tasks: key allocation, due-date persistence, workflow rejection, stale version, completion.
+- Notification ownership: another user's notification returns 404.
+- Security headers, CORS allow/deny, CSRF rejection and oversized input.
+- Request-ID sanitisation and archived-task mutation rejection.
+- Tasks: key allocation, due-date persistence, workflow rejection, stale
+  version, completion.
 - Frontend API client: CSRF header, 403 refresh-and-retry, error decoding.
-- Login UI: demo fill, successful submit, rejected credentials.
-- Task form: payload shape, label/classification/date selection, server field errors.
+- Login UI: demo fill, successful submit, rejected credentials, safe redirects.
+- Task form: payload shape, label/classification/date selection, server field
+  errors.
 - Workflow map: forward path, blocked transitions, invalid skips.
 
 CI runs the same commands on every push and pull request:
 
 - `.github/workflows/backend.yml`
-- `.github/workflows/frontend.yml`
+- `.github/workflows/frontend.yml` (includes `npm audit --audit-level=high`)
+
+Dependabot watches Maven, npm and GitHub Actions in `.github/dependabot.yml`.
 
 ---
 
@@ -382,22 +406,32 @@ CI runs the same commands on every push and pull request:
 - [Authentication](docs/AUTHENTICATION.md) — sessions, CSRF, password policy, roles, IDOR, production checklist.
 - [GitHub integration](docs/GITHUB_INTEGRATION.md) — live vs demo, HMAC, idempotency, PR linking, failure handling.
 - [Learning guide](docs/LEARNING_GUIDE.md) — guided code tour and exercises.
-- Swagger UI at `/swagger-ui.html` when the backend is running.
+- [Security model](docs/SECURITY.md) — authentication, permissions, secrets, GitHub and reporting.
+- [Security audit](docs/SECURITY_AUDIT.md) — findings, severity, remediation and verification.
+- [Threat model](docs/THREAT_MODEL.md) — assets, trust boundaries, threats and controls.
+- [Secure configuration](docs/SECURE_CONFIGURATION.md) — least privilege, HTTPS, cookies and deployment.
+- [Publication checklist](docs/PUBLICATION_CHECKLIST.md) — release gate and Git-history checks.
+- Swagger UI at `/swagger-ui.html` when the backend is running and `SPRINGDOC_ENABLED=true`.
 
 ---
 
 ## Security notes
 
 - Passwords are BCrypt-hashed (strength 12) and never returned by the API.
-- Sessions are HttpOnly, SameSite=Lax, with session-fixation protection and explicit logout.
+- Sessions are HttpOnly, SameSite=Lax, with session-fixation protection, explicit logout and password-change revocation.
 - CSRF is enforced for all browser mutations; the frontend handles cookie/header rotation.
-- Login and registration are rate-limited per IP.
+- Login and registration are rate-limited per IP; the webhook is HMAC-protected instead of CSRF-protected.
 - Workspace roles are checked on the server for every request; the frontend only hides controls.
 - Cross-workspace IDs return 404 to avoid leaking existence.
-- GitHub webhooks are verified with HMAC-SHA256 over the raw body and deduplicated by delivery ID.
+- GitHub webhooks are verified with HMAC-SHA256 over the raw body, constant-time compared, size-limited and deduplicated by delivery ID.
+- API responses carry CSP, frame, referrer, permissions and no-store headers; HSTS is added on HTTPS.
 - Secrets live in environment variables; `backend/.env` is git-ignored and never sent to the SPA.
+- The known demo credentials are fixtures. Seeding is opt-in and blocked outside localhost by default.
 
-See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) for the full model and a production checklist.
+See [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the full findings and
+[docs/SECURE_CONFIGURATION.md](docs/SECURE_CONFIGURATION.md) for a production
+configuration. The project has **not** been independently penetration-tested or
+certified.
 
 ---
 
@@ -422,14 +456,17 @@ Logs are written to the terminal running the backend. Every log line includes a 
 ## Current limitations
 
 - Single-node sessions and in-memory rate limiting; use Redis/Spring Session for multiple instances.
-- No password-reset email flow, MFA, or account lockout.
-- GitHub integration processes pull request events only; no background reconciliation job.
+- No password-reset email flow, MFA, account lockout, or email verification.
+- The convenience local database setup grants `devflow_app` `db_owner`. A separate Flyway login and least-privilege SQL are provided in `database/least-privilege.sql` and `docs/SECURE_CONFIGURATION.md`, but the existing local database was not altered during the audit without owner approval.
+- GitHub integration processes pull request events only; no background reconciliation job. Live mode is implemented but was not exercised end-to-end without a token/tunnel.
+- OWASP Dependency-Check/NVD scanning was not run; `npm audit` is clean and Maven versions were inspected.
 - Sprint rollover is explicit (start/complete), not scheduled.
 - Demo data is static relative to seed time; there is no reset endpoint.
 - No file attachments, rich text editor, or real-time collaborative editing.
 - No Playwright end-to-end suite yet; manual smoke checks plus unit/integration tests cover the main paths.
 
 These are deliberate scope choices for a learning build, not hidden omissions.
+The full risk register and accepted items are in [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
 
 ---
 

@@ -33,6 +33,7 @@ import java.util.UUID;
 public class GithubWebhookService {
 
     private static final Logger log = LoggerFactory.getLogger(GithubWebhookService.class);
+    private static final int MAX_PAYLOAD_BYTES = 1_000_000;
 
     private final DevFlowProperties properties;
     private final WebhookEventRepository webhookEventRepository;
@@ -59,16 +60,23 @@ public class GithubWebhookService {
     }
 
     @Transactional
-    public GithubDtos.WebhookReceipt handle(String eventType, String deliveryId, String signature, String payload) {
+    public GithubDtos.WebhookReceipt handle(String eventType, String deliveryId, String signature, byte[] payload) {
         if (!properties.getGithub().isWebhookConfigured()) {
             throw new BusinessRuleException("GITHUB_WEBHOOK_SECRET is not configured on the server.");
+        }
+        if (payload != null && payload.length > MAX_PAYLOAD_BYTES) {
+            throw new BusinessRuleException("GitHub webhook payload is too large.");
         }
         if (!verifySignature(payload, signature, properties.getGithub().getWebhookSecret())) {
             log.warn("Rejected GitHub webhook with an invalid signature (delivery={})", deliveryId);
             throw new InvalidWebhookSignatureException("GitHub webhook signature verification failed.");
         }
+        String body = payload == null ? "" : new String(payload, StandardCharsets.UTF_8);
         if (deliveryId == null || deliveryId.isBlank()) {
             throw new BusinessRuleException("X-GitHub-Delivery header is required.");
+        }
+        if (deliveryId.length() > 80) {
+            throw new BusinessRuleException("X-GitHub-Delivery header is invalid.");
         }
         if (eventType == null || eventType.isBlank()) {
             throw new BusinessRuleException("X-GitHub-Event header is required.");
@@ -84,13 +92,13 @@ public class GithubWebhookService {
             event.setDeliveryId(deliveryId);
         }
         event.setEventType(truncate(eventType, 60));
-        event.setPayload(payload);
+        event.setPayload(body);
         event.setSimulated(false);
         event.setStatus(WebhookStatus.RECEIVED);
         event.setProcessedAt(null);
         event.setErrorMessage(null);
-        event.setRepositoryFullName(repositoryName(payload));
-        event.setAction(action(payload));
+        event.setRepositoryFullName(repositoryName(body));
+        event.setAction(action(body));
         webhookEventRepository.save(event);
 
         GithubWebhookProcessor.ProcessResult result = processor.process(event);
@@ -180,6 +188,10 @@ public class GithubWebhookService {
      * prevents timing attacks. Missing or malformed signatures fail closed.
      */
     public static boolean verifySignature(String payload, String signature, String secret) {
+        return payload != null && verifySignature(payload.getBytes(StandardCharsets.UTF_8), signature, secret);
+    }
+
+    public static boolean verifySignature(byte[] payload, String signature, String secret) {
         if (payload == null || signature == null || secret == null || secret.isBlank()) {
             return false;
         }
@@ -189,7 +201,7 @@ public class GithubWebhookService {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] expected = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+            byte[] expected = mac.doFinal(payload);
             byte[] provided = HexFormat.of().parseHex(signature.substring("sha256=".length()));
             return java.security.MessageDigest.isEqual(expected, provided);
         } catch (GeneralSecurityException | IllegalArgumentException ex) {

@@ -33,6 +33,7 @@ public final class TaskDtos {
             Long assigneeId,
             Long sprintId,
             LocalDate dueDate,
+            @Size(max = 50, message = "Select at most 50 labels.")
             Set<Long> labelIds
     ) {
     }
@@ -51,9 +52,11 @@ public final class TaskDtos {
             Long assigneeId,
             Long sprintId,
             LocalDate dueDate,
+            @Size(max = 50, message = "Select at most 50 labels.")
             Set<Long> labelIds,
 
             @NotNull(message = "Task version is required.")
+            @jakarta.validation.constraints.Min(value = 0, message = "Task version cannot be negative.")
             Long version
     ) {
     }

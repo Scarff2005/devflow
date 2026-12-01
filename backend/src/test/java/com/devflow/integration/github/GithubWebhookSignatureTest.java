@@ -47,7 +47,16 @@ class GithubWebhookSignatureTest {
         assertThat(GithubWebhookService.verifySignature(PAYLOAD, "sha1=abc", SECRET)).isFalse();
         assertThat(GithubWebhookService.verifySignature(PAYLOAD, "sha256=not-hex", SECRET)).isFalse();
         assertThat(GithubWebhookService.verifySignature(PAYLOAD, "sha256=", SECRET)).isFalse();
-        assertThat(GithubWebhookService.verifySignature(null, "sha256=abc", SECRET)).isFalse();
+        assertThat(GithubWebhookService.verifySignature((String) null, "sha256=abc", SECRET)).isFalse();
+        assertThat(GithubWebhookService.verifySignature((byte[]) null, "sha256=abc", SECRET)).isFalse();
+    }
+
+    @Test
+    void verifiesNonAsciiPayloadUsingTheRawBytes() throws Exception {
+        byte[] payload = "{\"title\":\"Café — naïve\"}".getBytes(StandardCharsets.UTF_8);
+        String signature = sign(payload, SECRET);
+
+        assertThat(GithubWebhookService.verifySignature(payload, signature, SECRET)).isTrue();
     }
 
     @Test
@@ -59,8 +68,12 @@ class GithubWebhookSignatureTest {
     }
 
     private static String sign(String payload, String secret) throws Exception {
+        return sign(payload.getBytes(StandardCharsets.UTF_8), secret);
+    }
+
+    private static String sign(byte[] payload, String secret) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-        return "sha256=" + HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        return "sha256=" + HexFormat.of().formatHex(mac.doFinal(payload));
     }
 }

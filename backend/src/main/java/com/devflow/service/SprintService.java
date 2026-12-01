@@ -9,6 +9,7 @@ import com.devflow.entity.Task;
 import com.devflow.entity.User;
 import com.devflow.entity.WorkspaceMember;
 import com.devflow.entity.enums.NotificationType;
+import com.devflow.entity.enums.ProjectStatus;
 import com.devflow.entity.enums.SprintStatus;
 import com.devflow.entity.enums.TaskStatus;
 import com.devflow.exception.BusinessRuleException;
@@ -97,6 +98,7 @@ public class SprintService {
     public SprintDtos.SprintResponse create(Long workspaceId, Long projectId, SprintDtos.SprintRequest request) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         validateDates(request.startDate(), request.endDate());
         String name = request.name().trim();
         if (sprintRepository.existsByProjectIdAndNameIgnoreCase(projectId, name)) {
@@ -125,6 +127,7 @@ public class SprintService {
                                             SprintDtos.SprintRequest request) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Sprint sprint = sprintRepository.findByIdAndProjectId(sprintId, projectId)
                 .orElseThrow(() -> new NotFoundException("Sprint not found."));
         if (sprint.getStatus() == SprintStatus.COMPLETED) {
@@ -151,6 +154,7 @@ public class SprintService {
     public SprintDtos.SprintResponse start(Long workspaceId, Long projectId, Long sprintId) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Sprint sprint = sprintRepository.findByIdForUpdate(sprintId)
                 .filter(item -> item.getProject().getId().equals(projectId))
                 .orElseThrow(() -> new NotFoundException("Sprint not found."));
@@ -184,6 +188,7 @@ public class SprintService {
                                               SprintDtos.CompleteSprintRequest request) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Sprint sprint = sprintRepository.findByIdForUpdate(sprintId)
                 .filter(item -> item.getProject().getId().equals(projectId))
                 .orElseThrow(() -> new NotFoundException("Sprint not found."));
@@ -241,6 +246,7 @@ public class SprintService {
     public TaskDtos.TaskSummary addTask(Long workspaceId, Long projectId, Long sprintId, Long taskId) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Sprint sprint = sprintRepository.findByIdAndProjectId(sprintId, projectId)
                 .orElseThrow(() -> new NotFoundException("Sprint not found."));
         if (sprint.getStatus() == SprintStatus.COMPLETED) {
@@ -274,6 +280,7 @@ public class SprintService {
     public void removeTask(Long workspaceId, Long projectId, Long sprintId, Long taskId) {
         WorkspaceMember actor = accessService.requireManager(workspaceId);
         Project project = accessService.requireProject(workspaceId, projectId);
+        requireProjectAcceptsWork(project);
         Sprint sprint = sprintRepository.findByIdAndProjectId(sprintId, projectId)
                 .orElseThrow(() -> new NotFoundException("Sprint not found."));
         if (sprint.getStatus() == SprintStatus.COMPLETED) {
@@ -318,6 +325,13 @@ public class SprintService {
     private void validateDates(LocalDate startDate, LocalDate endDate) {
         if (endDate.isBefore(startDate)) {
             throw new BusinessRuleException("End date cannot be before the start date.");
+        }
+    }
+
+    private void requireProjectAcceptsWork(Project project) {
+        if (project.getStatus() == ProjectStatus.ARCHIVED || project.getStatus() == ProjectStatus.COMPLETED) {
+            throw new BusinessRuleException(
+                    "This project is archived or completed. Reopen it before changing sprints.");
         }
     }
 

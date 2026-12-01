@@ -14,6 +14,7 @@ public class DevFlowProperties {
     private final Cors cors = new Cors();
     private final Session session = new Session();
     private final Security security = new Security();
+    private final Demo demo = new Demo();
     private final Github github = new Github();
 
     public boolean isSeedDemo() {
@@ -50,6 +51,10 @@ public class DevFlowProperties {
 
     public Security getSecurity() {
         return security;
+    }
+
+    public Demo getDemo() {
+        return demo;
     }
 
     public Github getGithub() {
@@ -89,6 +94,18 @@ public class DevFlowProperties {
 
         public void setLoginRateLimitPerMinute(int loginRateLimitPerMinute) {
             this.loginRateLimitPerMinute = loginRateLimitPerMinute;
+        }
+    }
+
+    public static class Demo {
+        private boolean allowRemoteSeed;
+
+        public boolean isAllowRemoteSeed() {
+            return allowRemoteSeed;
+        }
+
+        public void setAllowRemoteSeed(boolean allowRemoteSeed) {
+            this.allowRemoteSeed = allowRemoteSeed;
         }
     }
 

@@ -6,6 +6,29 @@
 backend/.env
 backend/src/main/resources/application-local.yml
 frontend/.env.local
+.envrc
+secrets/
+*.secret
+
+# Keys, certificates and private material
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+
+# Database backups and local data
+*.bak
+*.bacpac
+*.mdf
+*.ldf
+*.trn
+database/*.bak
+database/*.bacpac
+database/*.local.sql
 
 # Java / Maven
 backend/target/
@@ -41,7 +64,9 @@ desktop.ini
 .tools/
 *.h2.db
 database/setup-sqlserver.log
-database/*.local.sql
+*.orig
+*.rej
+.history/
 
 # Generated
 screenshots/*.tmp
