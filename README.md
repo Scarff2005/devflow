@@ -1,0 +1,436 @@
+# DevFlow
+
+**A production-style software delivery platform built as a learning project.**
+
+DevFlow gives a team one place to plan projects, run sprints, move work across a Kanban board and follow GitHub pull requests back to the tasks they deliver. It is a full-stack build: Spring Boot 3.5 / Java 21 on the backend, React 19 + TypeScript + Vite on the frontend, SQL Server with Flyway migrations, session authentication, tests and GitHub Actions CI.
+
+> **Demo mode is clearly labelled.** This build runs without a GitHub token, so repository pages show **DEMO REPOSITORY** / **Demo mode**, and simulated webhook deliveries are marked **Simulated**. Nothing is presented as live GitHub data unless live mode is configured.
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Prerequisites](#prerequisites)
+- [Quick start (Windows)](#quick-start-windows)
+- [Manual setup](#manual-setup)
+- [Environment variables](#environment-variables)
+- [Demo accounts](#demo-accounts)
+- [GitHub integration](#github-integration)
+- [Testing](#testing)
+- [Useful scripts](#useful-scripts)
+- [Documentation](#documentation)
+- [Security notes](#security-notes)
+- [Troubleshooting](#troubleshooting)
+- [Current limitations](#current-limitations)
+
+---
+
+## Features
+
+### Delivery workspace
+- Workspace directory and per-workspace role model: owner, project manager, developer.
+- Dashboard with live metrics, delivery shape, active projects, recent activity and upcoming work.
+- Project directory, project overview, team, labels, settings and activity feed.
+- Kanban board with column drag-and-drop, workflow validation and optimistic updates.
+- Task create/edit, priority, assignee, sprint, due date, labels, comments and activity history.
+- Sprints with planning, start, completion, task commitment and rollover rules.
+- Analytics computed from SQL aggregates: status and priority mix, completion trend, workload, sprint health.
+- Notifications inbox with unread badge and Server-Sent Events (SSE) live signals.
+- Profile, password change, workspace settings, members, invitations and audit log.
+
+### GitHub integration
+- Live mode against the GitHub REST API (token + explicit `GITHUB_MODE=live`) with pull request sync and webhook registration.
+- HMAC-SHA256 verification of `X-Hub-Signature-256` over the raw webhook body, with constant-time comparison.
+- Idempotent delivery processing by `X-GitHub-Delivery`, with persisted `RECEIVED / PROCESSED / IGNORED / FAILED` status and error messages.
+- Pull request ↔ task linking by key in the title, head branch or body.
+- Merged pull requests complete the linked task, record activity and notify the assignee and reporter.
+- Explicit demo mode with seeded repositories and a simulation endpoint that runs the real webhook processing path.
+
+### Engineering
+- Normalised SQL Server schema with named constraints, indexes and enum checks.
+- Flyway migrations; Hibernate `ddl-auto: none`.
+- Server-side sessions, BCrypt(12), CSRF protection, login rate limiting, CORS allow-list.
+- Workspace isolation enforced in one access service; IDOR attempts return 404.
+- Typed API client with CSRF cookie/header handling, 403 refresh-and-retry, error field mapping.
+- Polished graphite/copper dark UI using self-hosted fonts, custom SVG charts and a small UI kit.
+- JUnit 5 + Spring Boot Test + MockMvc + H2 and Vitest + React Testing Library.
+- GitHub Actions workflows for backend and frontend.
+
+---
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Backend | Java 21, Spring Boot 3.5.16, Spring Web, Spring Data JPA, Spring Security, Bean Validation, Actuator |
+| Database | SQL Server 2025/Express, Flyway 11, Hibernate 6, mssql-jdbc |
+| Frontend | React 19.3, TypeScript 5.9, Vite 7, React Router 7, TanStack Query 5 |
+| UI | Hand-built CSS design system, lucide-react icons, @dnd-kit, date-fns |
+| API docs | springdoc OpenAPI / Swagger UI |
+| Tests | JUnit 5, Mockito, MockMvc, H2; Vitest, jsdom, React Testing Library, jest-dom |
+| CI | GitHub Actions (Temurin 21 / Node 24) |
+
+---
+
+## Architecture
+
+DevFlow is a modular monolith:
+
+```text
+Browser (React SPA)
+   │  session cookie + X-XSRF-TOKEN
+   ▼
+Spring Boot API
+   ├── Security filters (session, CSRF, rate limit)
+   ├── Controllers → Services → AccessService → Repositories
+   ├── GitHub REST client + webhook verifier/processor
+   └── SSE notification hub
+   │
+   ▼
+SQL Server (Flyway-managed schema)
+```
+
+Key boundaries:
+
+- **One tenancy check:** every workspace-scoped operation goes through `AccessService`.
+- **Server-owned rules:** task transitions, sprint assignment, task-number allocation and deletion rules live in services, not the UI.
+- **Optimistic concurrency:** task updates carry a version; stale writes return `409`.
+- **Real vs demo:** the same webhook processor handles both, but demo events are generated by the server and labelled.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams and trade-offs.
+
+---
+
+## Repository layout
+
+```text
+devflow/
+├── backend/                  Spring Boot application
+│   ├── src/main/java/com/devflow/
+│   │   ├── config/           security, properties, OpenAPI, demo seeder
+│   │   ├── controller/       REST endpoints
+│   │   ├── dto/              request/response records
+│   │   ├── entity/           JPA model and enums
+│   │   ├── repository/       Spring Data repositories, specs, projections
+│   │   ├── service/          domain and access rules
+│   │   ├── integration/github/ client, webhook verifier and processor
+│   │   ├── security/         principal, CSRF filter, rate limiter
+│   │   └── validation/       password policy
+│   ├── src/main/resources/
+│   │   ├── application.yml
+│   │   └── db/migration/V1__initial_schema.sql
+│   └── src/test/             JUnit + MockMvc + H2 tests
+├── frontend/                 React + TypeScript SPA
+│   └── src/
+│       ├── components/       shell, kanban, task form, UI kit
+│       ├── context/          session, workspace, toasts
+│       ├── lib/              API client, query client, formatting
+│       ├── pages/            one component per route
+│       ├── styles/           tokens and layout
+│       └── test/             Vitest setup and tests
+├── database/                 SQL Server setup script
+├── scripts/                  PowerShell helpers
+├── docs/                     architecture, database, API, auth, GitHub, learning guide
+├── .github/workflows/        backend and frontend CI
+├── .env.example
+└── README.md
+```
+
+---
+
+## Prerequisites
+
+| Tool | Version used |
+| --- | --- |
+| JDK | Temurin 21 (Java 21) |
+| Maven | Maven Wrapper 3.9.11 is included; no global Maven needed |
+| Node.js | 24.x |
+| npm | 11.x |
+| SQL Server | SQL Server 2025 Express (or another edition reachable over TCP) |
+| SQL Server command line | `sqlcmd` (installed with SSMS) |
+| PowerShell | Windows PowerShell 5.1+ |
+| GitHub token | Optional; only for live GitHub mode |
+
+The project does not require Docker. The helper scripts expect Windows, PowerShell and a local SQL Server instance.
+
+---
+
+## Quick start (Windows)
+
+### 1. Clone and enter the repository
+
+```powershell
+git clone <your-fork-or-repo-url> devflow
+cd devflow
+```
+
+### 2. Check the toolchain
+
+```powershell
+.\scripts\check-environment.ps1
+```
+
+This reports JDK 21, Node, npm, Git and, if `backend\.env` exists, the SQL Server connection. It changes nothing.
+
+### 3. Configure SQL Server
+
+The setup script is **elevated** because it changes SQL Server instance settings:
+
+- enables TCP/IP on port 1433;
+- enables mixed-mode authentication;
+- restarts the SQL Server service;
+- creates `DevFlow` and `DevFlowTest` databases;
+- creates the `devflow_app` login;
+- writes generated credentials to `backend\.env` (git-ignored).
+
+```powershell
+# Run in an elevated PowerShell window
+.\database\setup-sqlserver.ps1
+```
+
+Review the script before running it. It is intended for a local development machine. If you already have a database and login, skip the script and create `backend\.env` from `.env.example` with your values.
+
+### 4. Start the backend
+
+```powershell
+.\scripts\start-backend.ps1
+```
+
+The script loads `backend\.env`, sets `JAVA_HOME` to `%USERPROFILE%\.jdks\temurin-21` when present, and runs `mvnw spring-boot:run`. Flyway creates the schema and the demo seeder populates the workspace on first start.
+
+- API: <http://localhost:8080>
+- Health: <http://localhost:8080/actuator/health>
+- Swagger UI: <http://localhost:8080/swagger-ui.html>
+
+### 5. Start the frontend
+
+In a second terminal:
+
+```powershell
+.\scripts\start-frontend.ps1
+```
+
+Open <http://localhost:5173> and sign in with a demo account below. The Vite dev server proxies `/api` and `/actuator` to port 8080.
+
+---
+
+## Manual setup
+
+If you do not use the scripts:
+
+```powershell
+# Backend (PowerShell)
+$env:JAVA_HOME="$env:USERPROFILE\.jdks\temurin-21"
+$env:Path="$env:JAVA_HOME\bin;$env:Path"
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+```powershell
+# Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+The backend reads environment variables directly. For local convenience, copy `.env.example` values into `backend/.env`; the start script loads that file. Do not commit it.
+
+---
+
+## Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DB_HOST` | `localhost` | SQL Server host |
+| `DB_PORT` | `1433` | SQL Server TCP port |
+| `DB_NAME` | `DevFlow` | Database name |
+| `DB_USERNAME` | `devflow_app` | Application login |
+| `DB_PASSWORD` | — | Required; never commit |
+| `SERVER_PORT` | `8080` | API port |
+| `APP_PUBLIC_BASE_URL` | `http://localhost:8080` | Public API base used for webhook URLs |
+| `APP_FRONTEND_BASE_URL` | `http://localhost:5173` | Frontend base for generated links |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allow-list |
+| `SESSION_COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
+| `SESSION_TIMEOUT` | `8h` | Session lifetime |
+| `SEED_DEMO_DATA` | `true` | Seed the Northstar Labs workspace on first start |
+| `GITHUB_MODE` | `demo` | `demo` or `live`; live also requires a token |
+| `GITHUB_TOKEN` | empty | Backend-only GitHub token |
+| `GITHUB_WEBHOOK_SECRET` | empty | HMAC secret; required for live webhooks |
+| `VITE_API_BASE_URL` | `/api` | Frontend API base |
+
+See `.env.example` for a commented template. Never commit real values.
+
+---
+
+## Demo accounts
+
+All seeded accounts use the same local-only password:
+
+| Email | Role | Display name |
+| --- | --- | --- |
+| `owner@devflow.local` | Workspace owner | Naledi Mokoena |
+| `pm@devflow.local` | Project manager | Daniel Ferreira |
+| `dev@devflow.local` | Developer | Sibusiso Dlamini |
+| `dev2@devflow.local` | Developer | Ayesha Patel |
+| `dev3@devflow.local` | Developer | Marcus Chen |
+
+**Password:** `Demo!Pass2026`
+
+Workspace: **Northstar Labs** (`/northstar-labs`) with projects:
+
+- **DEV** — DevFlow Platform
+- **PAY** — Payments API
+- **MOB** — Mobile Companion
+
+Seeded invitation: `/invitations/demo-invitation-northstar-2026` for `new.developer@example.com`.
+
+These are fixtures for local development. Do not reuse them in a deployed environment.
+
+---
+
+## GitHub integration
+
+### Demo mode (default)
+
+No token is required. The GitHub settings page lists three seeded repositories:
+
+```text
+northstar-labs/devflow-platform
+northstar-labs/payments-api
+northstar-labs/mobile-companion
+```
+
+Open a demo repository, find an open pull request (for example **#190 DEV-106**) and click **Merge**. The backend creates a simulated webhook event, runs the real processor, links/completes the task and records activity and notifications. The UI labels the repository and delivery as demo/simulated.
+
+### Live mode
+
+1. Set `GITHUB_MODE=live` and `GITHUB_TOKEN` in `backend/.env`.
+2. Expose the API over HTTPS (for example `ngrok http 8080`) and set `APP_PUBLIC_BASE_URL` to the public URL.
+3. Set a strong `GITHUB_WEBHOOK_SECRET` and restart the backend.
+4. Connect a repository from the GitHub page, then **Sync pull requests** and **Configure webhook**.
+5. Open a pull request whose title, branch or body contains a task key such as `DEV-105`.
+
+Details, permissions, payload handling and failure modes: [docs/GITHUB_INTEGRATION.md](docs/GITHUB_INTEGRATION.md).
+
+---
+
+## Testing
+
+```powershell
+# Backend: JUnit 5 + MockMvc + H2 (no SQL Server required)
+.\scripts\test-backend.ps1
+
+# Frontend: Vitest + React Testing Library
+.\scripts\test-frontend.ps1
+```
+
+Or directly:
+
+```powershell
+cd backend
+$env:JAVA_HOME="$env:USERPROFILE\.jdks\temurin-21"
+$env:Path="$env:JAVA_HOME\bin;$env:Path"
+.\mvnw.cmd test
+
+cd ..\frontend
+npm run test:run
+npm run build        # tsc --noEmit + vite build
+```
+
+What the suites cover:
+
+- GitHub HMAC validation: valid, tampered, wrong secret, malformed, missing.
+- Authentication: unauthenticated 401, real login session, wrong password.
+- Authorisation: developer denied workspace changes, owner allowed, non-member gets 404.
+- Workspace isolation: cross-workspace project/task IDs return 404.
+- Tasks: key allocation, due-date persistence, workflow rejection, stale version, completion.
+- Frontend API client: CSRF header, 403 refresh-and-retry, error decoding.
+- Login UI: demo fill, successful submit, rejected credentials.
+- Task form: payload shape, label/classification/date selection, server field errors.
+- Workflow map: forward path, blocked transitions, invalid skips.
+
+CI runs the same commands on every push and pull request:
+
+- `.github/workflows/backend.yml`
+- `.github/workflows/frontend.yml`
+
+---
+
+## Useful scripts
+
+| Script | What it does |
+| --- | --- |
+| `scripts\check-environment.ps1` | Reports JDK, Node, npm, Git and SQL connectivity; read-only |
+| `scripts\start-backend.ps1` | Loads `backend\.env`, starts Spring Boot on 8080 |
+| `scripts\start-frontend.ps1` | Installs dependencies if needed, starts Vite on 5173 |
+| `scripts\test-backend.ps1` | Runs `mvnw test` with JDK 21 |
+| `scripts\test-frontend.ps1` | Runs Vitest once |
+| `scripts\build-all.ps1` | Builds the backend jar and frontend `dist` |
+| `database\setup-sqlserver.ps1` | Elevated local SQL Server configuration |
+
+---
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — system context, modules, request lifecycle, trade-offs.
+- [Database](docs/DATABASE.md) — ERD, tables, constraints, indexes, migrations, queries.
+- [API](docs/API.md) — endpoints, auth headers, pagination, errors, examples.
+- [Authentication](docs/AUTHENTICATION.md) — sessions, CSRF, password policy, roles, IDOR, production checklist.
+- [GitHub integration](docs/GITHUB_INTEGRATION.md) — live vs demo, HMAC, idempotency, PR linking, failure handling.
+- [Learning guide](docs/LEARNING_GUIDE.md) — guided code tour and exercises.
+- Swagger UI at `/swagger-ui.html` when the backend is running.
+
+---
+
+## Security notes
+
+- Passwords are BCrypt-hashed (strength 12) and never returned by the API.
+- Sessions are HttpOnly, SameSite=Lax, with session-fixation protection and explicit logout.
+- CSRF is enforced for all browser mutations; the frontend handles cookie/header rotation.
+- Login and registration are rate-limited per IP.
+- Workspace roles are checked on the server for every request; the frontend only hides controls.
+- Cross-workspace IDs return 404 to avoid leaking existence.
+- GitHub webhooks are verified with HMAC-SHA256 over the raw body and deduplicated by delivery ID.
+- Secrets live in environment variables; `backend/.env` is git-ignored and never sent to the SPA.
+
+See [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) for the full model and a production checklist.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `java -version` shows 17 | The scripts locate `%USERPROFILE%\.jdks\temurin-21`; install Temurin 21 or set `JAVA_HOME` |
+| Backend cannot connect to SQL Server | Enable TCP/IP on 1433, check the `devflow_app` login, run `sqlcmd -S localhost,1433 -U devflow_app -d DevFlow -C` |
+| Flyway validation failure | Do not edit an applied migration; restore V1 and add V2 |
+| Login returns 401 after backend restart | In-memory sessions are cleared; sign in again |
+| API calls return 403 | Missing/stale CSRF cookie; call `/api/auth/csrf` or reload |
+| Vite cannot proxy | Confirm the backend is on port 8080 and the Vite proxy is unchanged |
+| GitHub shows demo | Live mode needs both `GITHUB_MODE=live` and a non-blank token |
+| Webhook registration fails | `APP_PUBLIC_BASE_URL` must be public HTTPS, not localhost |
+| Dashboard shows 0 projects briefly | Project list is loading; the count disappears while pending |
+
+Logs are written to the terminal running the backend. Every log line includes a request ID; API errors return the same ID as `requestId`.
+
+---
+
+## Current limitations
+
+- Single-node sessions and in-memory rate limiting; use Redis/Spring Session for multiple instances.
+- No password-reset email flow, MFA, or account lockout.
+- GitHub integration processes pull request events only; no background reconciliation job.
+- Sprint rollover is explicit (start/complete), not scheduled.
+- Demo data is static relative to seed time; there is no reset endpoint.
+- No file attachments, rich text editor, or real-time collaborative editing.
+- No Playwright end-to-end suite yet; manual smoke checks plus unit/integration tests cover the main paths.
+
+These are deliberate scope choices for a learning build, not hidden omissions.
+
+---
+
+Built with care for readable code, honest demo labelling, and security boundaries that hold under direct API calls.
