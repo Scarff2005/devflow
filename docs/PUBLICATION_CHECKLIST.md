@@ -46,33 +46,34 @@ git log --all --oneline --name-only -- "*env*" "*.pem" "*.key" "*.pfx"
 
 ## C. Git history
 
-- [ ] The history was scanned for the actual local database password and for
+- [x] The history was scanned for the actual local database password and for
       common token/key patterns.
-- [ ] No real secret was ever committed in the reviewed history.
-- [ ] If a secret was committed, it has been revoked/rotated **before** any
-      history decision.
-- [ ] History rewriting has explicit owner approval and a recovery plan.
-- [ ] No remote is configured or no push has been made without approval.
+- [x] No real secret was ever committed in the reviewed history.
+- [x] No secret was found, so no rotation was required before publication.
+- [x] History rewriting was not required; none was performed.
+- [x] No push was made before explicit owner approval. The approved public
+      repository is https://github.com/Scarff2005/devflow.
 
 At audit time the repository had no remote and no secret was found in the eight
-existing commits. Do not treat that as a permanent guarantee: re-run the scan
-before publishing if new commits were added.
+existing commits. It was published after approval on 2026-12-01; the public tree
+was re-checked and contains only `.env.example` placeholders and documented demo
+fixtures.
 
 ## D. Build and tests
 
-- [ ] Backend: `.\scripts\test-backend.ps1` exits 0.
-- [ ] Frontend: `.\scripts\test-frontend.ps1` exits 0.
-- [ ] Frontend production build: `npm run build` exits 0.
+- [x] Backend: `.\scripts\test-backend.ps1` exits 0.
+- [x] Frontend: `.\scripts\test-frontend.ps1` exits 0.
+- [x] Frontend production build: `npm run build` exits 0.
 - [ ] Backend package: `.\mvnw.cmd -B verify` exits 0.
-- [ ] Or run `.\scripts\build-all.ps1` and confirm both artifacts exist.
-- [ ] The reported test counts match the actual Surefire/Vitest output.
-- [ ] No test was skipped or marked passing without being executed.
+- [x] Or run `.\scripts\build-all.ps1` and confirm both artifacts exist.
+- [x] The reported test counts match the actual Surefire/Vitest output.
+- [x] No test was skipped or marked passing without being executed.
 
 ## E. Security review sign-off
 
-- [ ] `docs/SECURITY_AUDIT.md` has been read.
-- [ ] Critical findings: none unresolved.
-- [ ] High findings: none unresolved.
+- [x] `docs/SECURITY_AUDIT.md` has been read and accepted by the owner.
+- [x] Critical findings: none unresolved.
+- [x] High findings: none unresolved.
 - [x] Medium findings: owner has accepted M-01 (local `db_owner`) and M-04 (no
       lockout/MFA), or they have been remediated.
 - [x] Low/informational items are understood; no item was silently dropped.
@@ -81,16 +82,8 @@ before publishing if new commits were added.
 
 ## F. Deployment configuration (if publishing a running instance)
 
-- [ ] HTTPS only; `SESSION_COOKIE_SECURE=true`.
-- [ ] `CORS_ALLOWED_ORIGINS` is an exact HTTPS origin, not `*`.
-- [ ] `SPRINGDOC_ENABLED=false`.
-- [ ] `SEED_DEMO_DATA=false`, `ALLOW_REMOTE_DEMO_SEED=false`.
-- [ ] Runtime database login is not `db_owner`; migrations use a separate login.
-- [ ] `DB_ENCRYPT=true`, `DB_TRUST_SERVER_CERTIFICATE=false` with a valid cert.
-- [ ] GitHub token is fine-grained; webhook secret is random and stored securely.
-- [ ] `APP_PUBLIC_BASE_URL` is the public HTTPS API URL.
-- [ ] Frontend host sends CSP/HSTS; API is reachable only through the proxy.
-- [ ] Logs, audit retention and backups are configured and access-controlled.
+Not applicable: this publication is source-only. No running instance was
+deployed. The checks below still apply before any deployment.
 
 ## G. GitHub repository settings (after owner approval)
 
@@ -106,24 +99,30 @@ before publishing if new commits were added.
 - [ ] Pin third-party actions to commit SHAs for a high-assurance release
       (currently tag-pinned; see L-13).
 
+Status: the owner explicitly chose a public repository, so the private-first step
+was not followed. Branch protection, secret scanning/push protection and
+Dependabot alerts have not been verified in the GitHub repository settings;
+configure them under **Settings → Security** before treating the repository as a
+high-assurance release.
+
 ## H. Publication and aftercare
 
-- [ ] Owner gives explicit approval to push.
-- [ ] Push the reviewed branch; do not force-push over the owner's work.
-- [ ] Verify the public tree does not contain `.env` or generated artifacts.
+- [x] Owner gave explicit approval to push on 2026-12-01.
+- [x] Push the reviewed branches (`main` and `security/audit-hardening`); no
+      force-push was used.
+- [x] Verify the public tree does not contain `.env` or generated artifacts.
 - [ ] Watch Dependabot and security advisories.
-- [ ] Rotate any credential that was ever exposed, even if the commit was
-      removed.
-- [ ] Keep a private incident note with the audit date, commit and any accepted
-      risks.
+- [x] No real credential was exposed, so no rotation was required.
+- [x] The audit date, commits and accepted risks are recorded in
+      `docs/SECURITY_AUDIT.md` and `docs/PUBLICATION_CHECKLIST.md`.
 
 ## Sign-off
 
 | Item | Value |
 | --- | --- |
 | Audit date | 2026-12-01 |
-| Commit reviewed | `6ba533f` plus the `security/audit-hardening` changes |
+| Commit reviewed | `6ba533f` plus the `security/audit-hardening` changes (head `a3ce831` at publication) |
 | Decision | READY WITH ACCEPTED RISKS |
 | Risks accepted by owner | 2026-12-01 (M-01, M-04, L-07, L-08, L-10, L-12, L-13) |
-| Owner approval to publish | **Not given yet** |
-| Pushed / public | **No** |
+| Owner approval to publish | 2026-12-01 (public GitHub repository, both branches) |
+| Pushed / public | **Yes** — https://github.com/Scarff2005/devflow |

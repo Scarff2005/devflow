@@ -5,8 +5,9 @@
 - **Commit at start:** `6ba533f` (`main`)
 - **Audit branch:** `security/audit-hardening`
 - **Checkpoint tag:** `pre-security-audit-2026-12-01`
-- **Publication status:** not pushed. No remote is configured and no external
-  service was asked to scan or host the project.
+- **Publication status:** public source repository at
+  https://github.com/Scarff2005/devflow, pushed 2026-12-01 after explicit owner
+  approval. No deployed instance is provided.
 
 This was a source, configuration and Git-history review plus automated tests. It
 was **not** an independent penetration test or a certification. No denial-of-
@@ -34,8 +35,9 @@ depth. The open items are documented rather than hidden.
 **Publication decision: READY WITH ACCEPTED RISKS.** There is no known
 unresolved Critical or High finding, the build and tests pass, and secrets are
 not present in the working tree or Git history. The owner accepted the open
-Medium/Low items below on 2026-12-01. This decision does **not** authorise a push
-or public release; publication still requires a separate, explicit instruction.
+Medium/Low items below on 2026-12-01. The owner separately approved publishing
+the source to a public GitHub repository on 2026-12-01. No live instance was
+deployed.
 
 ## Findings summary
 
@@ -522,8 +524,10 @@ documents the limitation and the recommended shared-store replacement.
 - The only credential-like strings are the documented synthetic demo password,
   the test webhook secret and the seeded demo invitation token.
 - `backend/.env` is ignored and was never tracked.
-- No history rewrite is required. No remote was configured and nothing was
-  pushed.
+- No history rewrite is required. After explicit owner approval the repository
+  was pushed to https://github.com/Scarff2005/devflow on 2026-12-01; the
+  published tree was re-checked and contains only `.env.example` placeholders and
+  documented fixtures.
 
 ## Automated test results
 
@@ -576,7 +580,7 @@ executed in this environment.
 - Independent penetration testing.
 
 **Gate: READY WITH ACCEPTED RISKS.** The owner accepted M-01, M-04, L-07, L-08,
-L-10, L-12 and L-13 on 2026-12-01, on the condition that the deployment
-configuration in `SECURE_CONFIGURATION.md` is followed. This gate approves the
-source for publication review; it does not authorise a push or deploy. Do not
-publish, push or deploy without a separate, explicit instruction.
+L-10, L-12 and L-13 on 2026-12-01, and separately approved publishing the source
+to the public GitHub repository. The deployment configuration in
+`SECURE_CONFIGURATION.md` still applies to any future running instance. No
+deployment was performed; do not deploy without a separate review.

@@ -468,8 +468,9 @@ Logs are written to the terminal running the backend. Every log line includes a 
 These are deliberate scope choices for a learning build, not hidden omissions.
 The full risk register and accepted items are in [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
 The owner accepted those risks on 2026-12-01; the audit gate is **READY WITH
-ACCEPTED RISKS**. Nothing is published, pushed or deployed without a separate,
-explicit instruction.
+ACCEPTED RISKS**. The source was published to
+https://github.com/Scarff2005/devflow after separate approval. No live instance
+is deployed.
 
 ---
 
